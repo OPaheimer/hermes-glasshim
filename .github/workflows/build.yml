@@ -25,6 +25,7 @@ jobs:
             -module-name ShimUIX \
             -enable-library-evolution \
             -emit-library \
+            -Xlinker -alias_list -Xlinker aliases.txt \
             -o GlassShim.raw.dylib \
             Sources/GlassShim.swift
           ls -la GlassShim.raw.dylib
