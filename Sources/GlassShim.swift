@@ -99,6 +99,19 @@ extension View {
     }
 }
 
+// MARK: - libswift_DarwinFoundation1.dylib backfill
+
+// HermesMobile links /usr/lib/swift/libswift_DarwinFoundation1.dylib, which iOS 18
+// does not ship (dyld: "Library missing", SIGABRT at launch).  The app binds only
+// these two symbols from it — the Darwin.errno accessors — so we provide them and
+// the load command is retargeted at this dylib.
+
+@_silgen_name("$s6Darwin5errnos5Int32Vvg")
+public func shimErrnoGet() -> Int32 { __error().pointee }
+
+@_silgen_name("$s6Darwin5errnos5Int32Vvs")
+public func shimErrnoSet(_ value: Int32) { __error().pointee = value }
+
 // MARK: - UIKit classes the app binds directly
 
 @objc(UIGlassEffect)
