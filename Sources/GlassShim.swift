@@ -11,8 +11,8 @@
 //     -module-alias SwiftUIHK=SwiftUI -enable-library-evolution \
 //     -emit-library -o GlassShim.dylib Sources/GlassShim.swift
 
-#if canImport(SwiftUIHK)
-import SwiftUIHK          // resolves to Apple's SwiftUI via -module-alias
+#if GLASSHIM_ALIASED
+import SwiftUIHK          // Apple's real SwiftUI, reached through -module-alias
 #else
 import SwiftUI
 #endif

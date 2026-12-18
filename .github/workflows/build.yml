@@ -23,6 +23,7 @@ jobs:
           xcrun --sdk iphoneos swiftc \
             -target arm64-apple-ios18.0 \
             -module-name SwiftUI \
+            -D GLASSHIM_ALIASED \
             -module-alias SwiftUIHK=SwiftUI \
             -enable-library-evolution \
             -emit-library \
