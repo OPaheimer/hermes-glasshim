@@ -38,10 +38,10 @@ jobs:
 
       - name: Symbol parity check
         run: |
-          nm -gU GlassShim.dylib | awk '{print $NF}' | sort -u > exports.txt
+          nm -gU GlassShim.dylib | awk '{print $NF}' | LC_ALL=C sort -u > exports.txt
           echo "exported symbols: $(wc -l < exports.txt)"
           echo "=== missing (in targets.txt, not exported) ==="
-          comm -23 targets.txt exports.txt | tee missing.txt
+          LC_ALL=C comm -23 <(LC_ALL=C sort targets.txt) <(LC_ALL=C sort exports.txt) | tee missing.txt
           echo "missing count: $(wc -l < missing.txt)"
           echo "=== swift symbols we export ==="
           grep -E '7SwiftUI' exports.txt
