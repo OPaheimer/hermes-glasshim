@@ -1,3 +1,5 @@
+_$s6Darwin5errnos5Int32Vvg
+_$s6Darwin5errnos5Int32Vvs
 _$s7SwiftUI013UIGlassEffectA0C5coderACSgSo7NSCoderC_tcfC
 _$s7SwiftUI013UIGlassEffectA0C5coderACSgSo7NSCoderC_tcfc
 _$s7SwiftUI013UIGlassEffectA0CACycfC

@@ -86,6 +86,45 @@ def inject(macho: Path, install_name: str, dry: bool = False) -> dict:
     return {"macho": macho.name, "status": "injected", "slack_used": need, "slack_left": slack - need}
 
 
+# iOS 18 does not ship this Swift runtime library; HermesMobile binds two
+# Darwin.errno accessors from it.  GlassShim exports them, so the load command is
+# retargeted at it (shorter path -> in-place edit, cmdsize untouched).
+SWIFT_RUNTIME_RETARGET = (
+    b"/usr/lib/swift/libswift_DarwinFoundation1.dylib",
+    b"@executable_path/Frameworks/GlassShim.dylib",
+)
+
+LC_LOAD_DYLIB = 0x0C
+
+
+def retarget_dylib(macho: Path, old: bytes, new: bytes) -> dict:
+    """Rewrite the install name of one LC_LOAD_DYLIB in place (new must be shorter)."""
+    data = bytearray(macho.read_bytes())
+    if len(new) + 1 > len(old) + 1:
+        return {"macho": macho.name, "retarget": "NEW PATH TOO LONG"}
+    ncmds, _ = struct.unpack_from("<II", data, 16)
+    off = HEADER_SIZE
+    for _ in range(ncmds):
+        cmd, cmdsize = struct.unpack_from("<II", data, off)
+        if cmdsize < 8:
+            break
+        if cmd == LC_LOAD_DYLIB:
+            name_off = struct.unpack_from("<I", data, off + 8)[0]
+            start = off + name_off
+            end = data.index(b"\x00", start)
+            if bytes(data[start:end]) == old:
+                if bytes(data[start:start + len(new)]) == new:
+                    return {"macho": macho.name, "retarget": "already retargeted"}
+                pad = end - start
+                data[start:start + len(new)] = new
+                for i in range(start + len(new), end):
+                    data[i] = 0
+                macho.write_bytes(bytes(data))
+                return {"macho": macho.name, "retarget": "retargeted", "freed": pad - len(new)}
+        off += cmdsize
+    return {"macho": macho.name, "retarget": "not found"}
+
+
 TARGETS = [
     ("HermesMobile.app/HermesMobile", "@executable_path/Frameworks/GlassShim.dylib"),
     ("HermesMobile.app/PlugIns/HermesMobileControls.appex/HermesMobileControls",
@@ -121,6 +160,11 @@ def main() -> int:
         print(f"  {res}")
         if res["status"] not in ("injected", "already present"):
             rc = 1
+        if rel.endswith("/HermesMobile"):
+            r2 = retarget_dylib(macho, *SWIFT_RUNTIME_RETARGET)
+            print(f"  {r2}")
+            if r2["retarget"] not in ("retargeted", "already retargeted"):
+                rc = 1
     return rc
 
 
