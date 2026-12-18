@@ -85,6 +85,13 @@ public struct ToolbarSpacer: ToolbarContent {
     public var body: some ToolbarContent { ToolbarItem(placement: .automatic) { EmptyView() } }
 }
 
+// Forces the compiler to emit + export the ToolbarSpacer: ToolbarContent witness table,
+// which it otherwise elides (nothing in this dylib uses the conformance as a value).
+@inline(never)
+public func shimToolbarSpacerWitness() -> any ToolbarContent {
+    ToolbarSpacer(.fixed, placement: .automatic)
+}
+
 // MARK: - View modifiers (exact symbol names via @_silgen_name)
 
 extension View {
