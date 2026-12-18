@@ -77,11 +77,12 @@ public enum ToolbarSpacerSizing {
     case flexible
 }
 
-public struct ToolbarSpacer: View {
+public struct ToolbarSpacer: ToolbarContent {
     public init(_ sizing: ToolbarSpacerSizing,
                 placement: ToolbarItemPlacement) {}
 
-    public var body: some View { EmptyView() }
+    // Duet binds the ToolbarContent witness table (…VAA0C7ContentAAWP), Hermes only the type.
+    public var body: some ToolbarContent { ToolbarItem(placement: .automatic) { EmptyView() } }
 }
 
 // MARK: - View modifiers (exact symbol names via @_silgen_name)
@@ -139,6 +140,33 @@ extension View {
         self
     }
 }
+
+// MARK: - MatchedTransitionSource family (Claude Duet)
+
+public protocol MatchedTransitionSourceConfiguration {}
+
+public struct EmptyMatchedTransitionSourceConfiguration: MatchedTransitionSourceConfiguration {
+    public init() {}
+}
+
+extension MatchedTransitionSourceConfiguration {
+    public func clipShape(_ shape: RoundedRectangle) -> some MatchedTransitionSourceConfiguration {
+        self
+    }
+}
+
+extension View {
+    @_silgen_name("$s7SwiftUI4ViewPAAE23matchedTransitionSource2id2in13configurationQrqd___AA9NamespaceV2IDVqd_0_AA012EmptyMatchedeF13ConfigurationVXEtSHRd__AA0mefN0Rd_0_r0_lF")
+    public func shimMatchedTransitionSource<ID: Hashable, C: MatchedTransitionSourceConfiguration>(
+        _ id: ID,
+        in namespace: Namespace.ID,
+        configuration: @escaping (inout EmptyMatchedTransitionSourceConfiguration) -> Void
+    ) -> some View {
+        self
+    }
+}
+
+// MARK: - MatchedTransitionSource family end
 
 // MARK: - libswift_DarwinFoundation1.dylib backfill
 
