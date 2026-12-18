@@ -38,6 +38,7 @@ extension Glass {
 public struct GlassEffectTransition {
     public init() {}
     public static var identity: GlassEffectTransition { GlassEffectTransition() }
+    public static var materialize: GlassEffectTransition { GlassEffectTransition() }
 }
 
 // MARK: - SwiftUI.GlassEffectContainer
@@ -57,6 +58,16 @@ public struct GlassEffectContainer<Content: View>: View {
 public struct ScrollEdgeEffectStyle: Equatable {
     public init() {}
     public static var soft: ScrollEdgeEffectStyle { ScrollEdgeEffectStyle() }
+    public static var hard: ScrollEdgeEffectStyle { ScrollEdgeEffectStyle() }
+    public static var automatic: ScrollEdgeEffectStyle { ScrollEdgeEffectStyle() }
+}
+
+// MARK: - SwiftUI.TabBarMinimizeBehavior
+
+public struct TabBarMinimizeBehavior: Equatable {
+    public init() {}
+    public static var automatic: TabBarMinimizeBehavior { TabBarMinimizeBehavior() }
+    public static var onScrollUp: TabBarMinimizeBehavior { TabBarMinimizeBehavior() }
 }
 
 // MARK: - SwiftUI.ToolbarSpacer
@@ -95,6 +106,36 @@ extension View {
     @_silgen_name("$s7SwiftUI4ViewPAAE21scrollEdgeEffectStyle_3forQrAA06ScrollefG0VSg_AA0E0O3SetVtF")
     public func _shimScrollEdgeEffectStyle(_ style: ScrollEdgeEffectStyle?,
                                            for edges: Edge.Set) -> some View {
+        self
+    }
+}
+
+// MARK: - Button styles (Claude Duet)
+
+public struct GlassButtonStyle: PrimitiveButtonStyle {
+    public init() {}
+    public func makeBody(configuration: PrimitiveButtonStyleConfiguration) -> some View {
+        configuration.label
+    }
+}
+
+public struct GlassProminentButtonStyle: PrimitiveButtonStyle {
+    public init() {}
+    public func makeBody(configuration: PrimitiveButtonStyleConfiguration) -> some View {
+        configuration.label
+    }
+}
+
+// MARK: - More View modifiers (Claude Duet) — exact symbols via @_silgen_name
+
+extension View {
+    @_silgen_name("$s7SwiftUI4ViewPAAE22scrollEdgeEffectHidden_3forQrSb_AA0E0O3SetVtF")
+    public func shimScrollEdgeEffectHidden(_ hidden: Bool, for edges: Edge.Set) -> some View {
+        self
+    }
+
+    @_silgen_name("$s7SwiftUI4ViewPAAE22tabBarMinimizeBehavioryQrAA03TabefG0VF")
+    public func shimTabBarMinimizeBehavior(_ behavior: TabBarMinimizeBehavior) -> some View {
         self
     }
 }

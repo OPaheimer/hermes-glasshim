@@ -43,6 +43,9 @@ jobs:
           echo "=== missing (in targets.txt, not exported) ==="
           LC_ALL=C comm -23 <(LC_ALL=C sort targets.txt) <(LC_ALL=C sort exports.txt) | tee missing.txt
           echo "missing count: $(wc -l < missing.txt)"
+          echo "=== missing (in targets_duet.txt, not exported) ==="
+          LC_ALL=C comm -23 <(LC_ALL=C sort targets_duet.txt) <(LC_ALL=C sort exports.txt) | tee missing_duet.txt
+          echo "missing duet count: $(wc -l < missing_duet.txt)"
           echo "=== swift symbols we export ==="
           grep -E '7SwiftUI' exports.txt
           echo "=== leftover raw module name? ==="
@@ -56,3 +59,4 @@ jobs:
             GlassShim.dylib
             exports.txt
             missing.txt
+            missing_duet.txt
