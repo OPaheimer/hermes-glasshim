@@ -73,9 +73,11 @@ def inject(macho: Path, install_name: str, dry: bool = False) -> dict:
         return {"macho": macho.name, "status": "NO SPACE", "slack": slack, "need": need}
 
     at = HEADER_SIZE + sizeofcmds
-    struct.pack_into("<III", data, at, LC_LOAD_WEAK_DYLIB, need, CMD_SIZE_BASE)
-    data[at + 12 : at + 12 + len(name)] = name
-    for i in range(at + 12 + len(name), at + need):
+    # dylib_command: cmd, cmdsize, name.offset, timestamp, current_version, compat
+    struct.pack_into("<IIIIII", data, at, LC_LOAD_WEAK_DYLIB, need,
+                     CMD_SIZE_BASE, 2, 0x00010000, 0x00010000)
+    data[at + CMD_SIZE_BASE : at + CMD_SIZE_BASE + len(name)] = name
+    for i in range(at + CMD_SIZE_BASE + len(name), at + need):
         data[i] = 0
     struct.pack_into("<II", data, 16, ncmds + 1, sizeofcmds + need)
 
