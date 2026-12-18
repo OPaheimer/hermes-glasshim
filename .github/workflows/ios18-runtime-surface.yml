@@ -2,6 +2,10 @@ name: ios18-runtime-surface
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - tools/tbd_surface.py
+      - images.txt
 
 jobs:
   dump:
@@ -9,84 +13,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Locate iOS simulator runtime
-        id: rt
-        run: |
-          ROOT=""
-          for r in $(ls -d /Library/Developer/CoreSimulator/Volumes/iOS*/Library/Developer/CoreSimulator/Profiles/Runtimes/*.simruntime 2>/dev/null); do
-            if [ -d "$r/Contents/Resources/RuntimeRoot/System/Library/Frameworks/SwiftUI.framework" ]; then
-              ROOT="$r/Contents/Resources/RuntimeRoot"; break
-            fi
-          done
-          if [ -z "$ROOT" ]; then
-            C=$(ls -d /Applications/Xcode*.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Library/Developer/CoreSimulator/Profiles/Runtimes/*.simruntime 2>/dev/null | head -1)
-            [ -n "$C" ] && ROOT="$C/Contents/Resources/RuntimeRoot"
-          fi
-          echo "root=$ROOT"
-          echo "root=$ROOT" >> "$GITHUB_OUTPUT"
-          [ -n "$ROOT" ] && ls "$ROOT/System/Library/Frameworks/SwiftUI.framework/" | head -5 || true
-
-      - name: Dump exports with nm (simulator runtime)
-        if: steps.rt.outputs.root != ''
-        run: |
-          ROOT="${{ steps.rt.outputs.root }}"
-          : > surface.txt
-          while read -r img; do
-            [ -z "$img" ] && continue
-            cands="$ROOT/System/Library/Frameworks/$img.framework/$img $ROOT/System/Library/PrivateFrameworks/$img.framework/$img $ROOT/usr/lib/swift/$img $ROOT/usr/lib/$img $ROOT/usr/lib/system/$img"
-            f=""
-            for c in $cands; do [ -f "$c" ] && f="$c" && break; done
-            if [ -z "$f" ]; then echo "NOFILE $img" >> notfound.txt; continue; fi
-            nm -gU --defined-only "$f" 2>/dev/null | awk -v IMG="$img" 'NF>=2 {print IMG" "$NF}' >> surface.txt
-          done < images.txt
-          sort -u -o surface.txt surface.txt
-          echo "surface lines: $(wc -l < surface.txt)"
-          echo "not found: $(wc -l < notfound.txt 2>/dev/null || echo 0)"
-          head -5 surface.txt
-
-      - name: Fallback — parse SDK tbd (all sections) if no runtime
-        if: steps.rt.outputs.root == ''
+      - name: Build iOS 18 surface from SDK .tbd stubs
         run: |
           SDK=$(xcrun --sdk iphoneos --show-sdk-path)
-          : > surface.txt
-          while read -r img; do
-            [ -z "$img" ] && continue
-            base_name="${img%.dylib}"
-            f=""
-            for c in \
-              "$SDK/System/Library/Frameworks/$img.framework/$img.tbd" \
-              "$SDK/System/Library/PrivateFrameworks/$img.framework/$img.tbd" \
-              "$SDK/usr/lib/$base_name.tbd" "$SDK/usr/lib/swift/$base_name.tbd" "$SDK/usr/lib/system/$base_name.tbd"; do
-              [ -f "$c" ] && f="$c" && break
-            done
-            [ -z "$f" ] && { echo "NOTBD $img" >> notfound.txt; continue; }
-            python3 - "$f" "$img" >> surface.txt <<'PY'
-          import re, sys
-          path, img = sys.argv[1], sys.argv[2]
-          section = None
-          for line in open(path):
-              s = line.strip()
-              if s.endswith(':') and not s.startswith('_'):
-                  section = s[:-1]
-                  continue
-              if not s or s.startswith('---') or s.startswith('...'):
-                  continue
-              tok = s.split()[0].rstrip(',')
-              if section in ('symbols', 'weak-symbols', 'thread-local-symbols', 'reexported_symbols'):
-                  print(f"{img} {tok}")
-              elif section == 'objc-classes':
-                  print(f"{img} _OBJC_CLASS_$_{tok}")
-              elif section == 'objc-eh-types':
-                  print(f"{img} _OBJC_EHTYPE_$_{tok}")
-          PY
-          done < images.txt
-          sort -u -o surface.txt surface.txt
-          echo "surface lines: $(wc -l < surface.txt)"
+          echo "sdk: $SDK  ($(xcrun --sdk iphoneos --show-sdk-version))"
+          python3 tools/tbd_surface.py images.txt "$SDK" surface.txt
+          echo "lines: $(wc -l < surface.txt)"
+          head -5 surface.txt
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ios18-surface-v2
+          name: ios18-surface-v3
           path: |
             surface.txt
             notfound.txt
