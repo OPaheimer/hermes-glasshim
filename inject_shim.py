@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Inject GlassShim.dylib into the Hermes Agent bundle.
+
+Adds an LC_LOAD_WEAK_DYLIB load command (in place, into the header padding) to the
+three Mach-Os that bind the iOS 26 glass symbols, and copies the dylib into
+Frameworks/.  Weak, not strong: if the dylib is ever missing the app degrades
+instead of refusing to launch.
+
+Usage: inject_shim.py <extracted-payload-root> <path-to-GlassShim.dylib>
+       e.g. inject_shim.py /tmp/work/Payload /path/GlassShim.dylib
+"""
+from __future__ import annotations
+
+import shutil
+import struct
+import sys
+from pathlib import Path
+
+MH_MAGIC_64 = 0xFEEDFACF
+LC_SEGMENT_64 = 0x19
+LC_LOAD_WEAK_DYLIB = 0x80000018
+HEADER_SIZE = 32
+CMD_SIZE_BASE = 24  # cmd + cmdsize + name offset
+
+
+def align8(n: int) -> int:
+    return (n + 7) & ~7
+
+
+def first_section_offset(data: bytes | bytearray, ncmds: int) -> int:
+    """Lowest file offset of any section — the start of real data after the header."""
+    off = HEADER_SIZE
+    lowest = len(data)
+    for _ in range(ncmds):
+        cmd, cmdsize = struct.unpack_from("<II", data, off)
+        if cmdsize < 8:
+            break
+        if cmd == LC_SEGMENT_64:
+            nsects = struct.unpack_from("<I", data, off + 64)[0]
+            sec = off + 72
+            for _s in range(nsects):
+                sect_off = struct.unpack_from("<I", data, sec + 48)[0]
+                if 0 < sect_off < lowest:
+                    lowest = sect_off
+                sec += 80
+        off += cmdsize
+    return lowest
+
+
+def inject(macho: Path, install_name: str, dry: bool = False) -> dict:
+    data = bytearray(macho.read_bytes())
+    magic = struct.unpack_from("<I", data, 0)[0]
+    if magic != MH_MAGIC_64:
+        raise SystemExit(f"{macho}: not a 64-bit little-endian Mach-O (magic {magic:#x})")
+
+    ncmds, sizeofcmds = struct.unpack_from("<II", data, 16)
+    name = install_name.encode() + b"\x00"
+    need = align8(CMD_SIZE_BASE + len(name))
+
+    # already injected?
+    off = HEADER_SIZE
+    for _ in range(ncmds):
+        cmd, cmdsize = struct.unpack_from("<II", data, off)
+        if cmd == LC_LOAD_WEAK_DYLIB and data[off + 24 : off + 24 + len(name)] == name:
+            return {"macho": macho.name, "status": "already present"}
+        if cmdsize < 8:
+            break
+        off += cmdsize
+
+    lst = first_section_offset(data, ncmds)
+    slack = lst - (HEADER_SIZE + sizeofcmds)
+    if slack < need:
+        return {"macho": macho.name, "status": "NO SPACE", "slack": slack, "need": need}
+
+    at = HEADER_SIZE + sizeofcmds
+    struct.pack_into("<III", data, at, LC_LOAD_WEAK_DYLIB, need, CMD_SIZE_BASE)
+    data[at + 12 : at + 12 + len(name)] = name
+    for i in range(at + 12 + len(name), at + need):
+        data[i] = 0
+    struct.pack_into("<II", data, 16, ncmds + 1, sizeofcmds + need)
+
+    if not dry:
+        macho.write_bytes(bytes(data))
+    return {"macho": macho.name, "status": "injected", "slack_used": need, "slack_left": slack - need}
+
+
+TARGETS = [
+    ("HermesMobile.app/HermesMobile", "@executable_path/Frameworks/GlassShim.dylib"),
+    ("HermesMobile.app/PlugIns/HermesMobileControls.appex/HermesMobileControls",
+     "@executable_path/../../Frameworks/GlassShim.dylib"),
+    ("HermesMobile.app/PlugIns/HermesMobileShare.appex/HermesMobileShare",
+     "@executable_path/../../Frameworks/GlassShim.dylib"),
+]
+
+
+def main() -> int:
+    if len(sys.argv) != 3:
+        print(__doc__)
+        return 2
+    payload = Path(sys.argv[1])
+    shim = Path(sys.argv[2]).resolve()
+    if not shim.is_file():
+        raise SystemExit(f"no such dylib: {shim}")
+
+    app = payload / "HermesMobile.app"
+    dest = app / "Frameworks" / shim.name
+    shutil.copyfile(shim, dest)
+    dest.chmod(0o755)
+    print(f"copied {shim.name} -> {dest}  ({dest.stat().st_size} bytes)")
+
+    rc = 0
+    for rel, install_name in TARGETS:
+        macho = payload / rel
+        if not macho.is_file():
+            print(f"MISSING {macho}")
+            rc = 1
+            continue
+        res = inject(macho, install_name)
+        print(f"  {res}")
+        if res["status"] not in ("injected", "already present"):
+            rc = 1
+    return rc
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
