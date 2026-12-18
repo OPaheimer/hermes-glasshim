@@ -1,0 +1,51 @@
+name: build-glasshim
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain info
+        run: |
+          xcodebuild -version
+          echo "sdk: $(xcrun --sdk iphoneos --show-sdk-path)"
+          echo "sdk version: $(xcrun --sdk iphoneos --show-sdk-version)"
+          xcrun swiftc --version
+
+      - name: Build GlassShim.dylib
+        run: |
+          set -o pipefail
+          xcrun --sdk iphoneos swiftc \
+            -target arm64-apple-ios18.0 \
+            -module-name SwiftUI \
+            -module-alias SwiftUIHK=SwiftUI \
+            -enable-library-evolution \
+            -emit-library \
+            -o GlassShim.dylib \
+            Sources/GlassShim.swift
+          ls -la GlassShim.dylib
+          lipo -info GlassShim.dylib
+
+      - name: Symbol parity check
+        run: |
+          nm -gU GlassShim.dylib | awk '{print $NF}' | sort -u > exports.txt
+          echo "exported symbols: $(wc -l < exports.txt)"
+          echo "=== missing (in targets.txt, not exported) ==="
+          comm -23 targets.txt exports.txt | tee missing.txt
+          echo "missing count: $(wc -l < missing.txt)"
+          echo "=== sample of what we do export ==="
+          grep -E '^\_\$s7SwiftUI' exports.txt | head -40
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: glasshim
+          path: |
+            GlassShim.dylib
+            exports.txt
+            missing.txt
