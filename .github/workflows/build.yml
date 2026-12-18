@@ -43,7 +43,7 @@ jobs:
           comm -23 targets.txt exports.txt | tee missing.txt
           echo "missing count: $(wc -l < missing.txt)"
           echo "=== swift symbols we export ==="
-          grep -E '7SwiftUI' exports.txt | head -40
+          grep -E '7SwiftUI' exports.txt
           echo "=== leftover raw module name? ==="
           grep -c 'ShimUIX' exports.txt || true
 

@@ -23,8 +23,14 @@ public struct Glass: Equatable {
     public init() {}
     public static var regular: Glass { Glass() }
     public static var identity: Glass { Glass() }
-    public func tint(_ color: Color?) -> Glass { self }
     public func interactive(_ isEnabled: Bool = true) -> Glass { self }
+}
+
+extension Glass {
+    // Apple's mangling substitutes `A` for its own module; ours would spell `7SwiftUI`
+    // around the imported `Color`, so pin the exact symbol instead.
+    @_silgen_name("$s7SwiftUI5GlassV4tintyAcA5ColorVSgF")
+    public func shimTint(_ color: Color?) -> Glass { self }
 }
 
 // MARK: - SwiftUI.GlassEffectTransition
@@ -48,8 +54,9 @@ public struct GlassEffectContainer<Content: View>: View {
 
 // MARK: - SwiftUI.ScrollEdgeEffectStyle
 
-public enum ScrollEdgeEffectStyle {
-    case soft
+public struct ScrollEdgeEffectStyle: Equatable {
+    public init() {}
+    public static var soft: ScrollEdgeEffectStyle { ScrollEdgeEffectStyle() }
 }
 
 // MARK: - SwiftUI.ToolbarSpacer
@@ -60,8 +67,8 @@ public enum ToolbarSpacerSizing {
 }
 
 public struct ToolbarSpacer: View {
-    public init(_ sizing: ToolbarSpacerSizing? = nil,
-                placement: ToolbarItemPlacement = .automatic) {}
+    public init(_ sizing: ToolbarSpacerSizing,
+                placement: ToolbarItemPlacement) {}
 
     public var body: some View { EmptyView() }
 }
