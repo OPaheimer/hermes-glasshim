@@ -98,12 +98,20 @@ LC_LOAD_DYLIB = 0x0C
 
 
 def retarget_dylib(macho: Path, old: bytes, new: bytes) -> dict:
-    """Rewrite the install name of one LC_LOAD_DYLIB in place (new must be shorter)."""
+    """Point the LC_LOAD_DYLIB that loads `old` at `new` (new must not be longer).
+
+    Idempotent: a binary that already names `new` and no longer `old` reports
+    "already retargeted".  Scans every load command first — the bundle may already
+    import `new` for another reason (Duet links libswiftDarwin directly too), so
+    stopping at the first match would silently skip the actual rewrite.
+    """
     data = bytearray(macho.read_bytes())
-    if len(new) + 1 > len(old) + 1:
+    if len(new) > len(old):
         return {"macho": macho.name, "retarget": "NEW PATH TOO LONG"}
     ncmds, _ = struct.unpack_from("<II", data, 16)
     off = HEADER_SIZE
+    patched = freed = 0
+    seen_new = False
     for _ in range(ncmds):
         cmd, cmdsize = struct.unpack_from("<II", data, off)
         if cmdsize < 8:
@@ -112,17 +120,21 @@ def retarget_dylib(macho: Path, old: bytes, new: bytes) -> dict:
             name_off = struct.unpack_from("<I", data, off + 8)[0]
             start = off + name_off
             end = data.index(b"\x00", start)
-            if bytes(data[start:end]) == old:
-                if bytes(data[start:start + len(new)]) == new:
-                    return {"macho": macho.name, "retarget": "already retargeted"}
+            cur = bytes(data[start:end])
+            if cur == new:
+                seen_new = True
+            elif cur == old:
                 pad = end - start
                 data[start:start + len(new)] = new
                 for i in range(start + len(new), end):
                     data[i] = 0
-                macho.write_bytes(bytes(data))
-                return {"macho": macho.name, "retarget": "retargeted", "freed": pad - len(new)}
+                patched += 1
+                freed = pad - len(new)
         off += cmdsize
-    return {"macho": macho.name, "retarget": "not found"}
+    if patched:
+        macho.write_bytes(bytes(data))
+        return {"macho": macho.name, "retarget": "retargeted", "freed": freed, "count": patched}
+    return {"macho": macho.name, "retarget": "already retargeted" if seen_new else "not found"}
 
 
 TARGETS = [

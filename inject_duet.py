@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from inject_shim import inject, retarget_dylib  # noqa: E402
+from inject_shim import inject, retarget_dylib
 
 APP = "Aibo.app"
 EXEC = "Aibo"
@@ -44,10 +44,14 @@ def main() -> int:
 
     macho = app / EXEC
     rc = 0
-    print(" ", inject(macho, INSTALL_NAME))
+    res = inject(macho, INSTALL_NAME)
+    print(" ", res)
+    rc |= res["status"] not in ("injected", "already present")
     for old in DARWIN_SOURCES:
-        print(" ", retarget_dylib(macho, old, DARWIN_TARGET))
-    return rc
+        res = retarget_dylib(macho, old, DARWIN_TARGET)
+        print(" ", res)
+        rc |= res["retarget"] not in ("retargeted", "already retargeted")
+    return 1 if rc else 0
 
 
 if __name__ == "__main__":
