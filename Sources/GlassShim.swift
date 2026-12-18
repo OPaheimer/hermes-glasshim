@@ -11,9 +11,9 @@
 //     -module-alias SwiftUIHK=SwiftUI -enable-library-evolution \
 //     -emit-library -o GlassShim.dylib Sources/GlassShim.swift
 
-// Apple's real SwiftUI, reached through -module-alias SwiftUIHK=SwiftUI.
-// (A plain `import SwiftUI` would be a self-import: our own module is named SwiftUI.)
-import SwiftUIHK
+// Apple's real SwiftUI, re-exported by a thin wrapper module. A plain `import SwiftUI`
+// here would be a self-import: this module is itself named SwiftUI (needed for mangling).
+import SwiftUIExport
 
 import CoreGraphics
 import UIKit
