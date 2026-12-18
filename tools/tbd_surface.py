@@ -27,7 +27,7 @@ SECTION_RE = re.compile(r"^\s*([a-z_-]+):\s*(.*?)\s*$")
 
 
 def find_tbd(sdk: Path, img: str) -> Path | None:
-    stem = img[:-6] if img.endswith(".dylib") else img
+    stem = img.removesuffix(".dylib")
     cands = [
         sdk / "System/Library/Frameworks" / f"{img}.framework" / f"{img}.tbd",
         sdk / "System/Library/PrivateFrameworks" / f"{img}.framework" / f"{img}.tbd",
