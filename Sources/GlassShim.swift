@@ -1,22 +1,21 @@
 // GlassShim — iOS 26 "Liquid Glass" API backfill for iOS 18.
 //
-// Built with `-module-name SwiftUI` and a module alias so the mangled symbols come out
-// byte-identical to the ones HermesMobile binds at launch (_$s7SwiftUI...).  Every
-// function here is an identity/no-op implementation: layout stays intact, only the
-// glass decoration is missing.
+// Mangling strategy: Swift bakes the module name into every symbol, and the app binds
+// names like _$s7SwiftUI5GlassV7regularACvgZ.  A module literally named `SwiftUI`
+// cannot import Apple's SwiftUI (self-import / circular module dependency), so instead
+// this module is named `ShimUIX` — exactly 7 characters, same as `SwiftUI` — and
+// `patch_module_name.py` rewrites the literal bytes `7ShimUIX` -> `7SwiftUI` in the
+// finished dylib.  Same length, so it is a safe in-place patch.
 //
-// Compile (macOS + iOS SDK):
-//   xcrun --sdk iphoneos swiftc \
-//     -target arm64-apple-ios18.0 -module-name SwiftUI \
-//     -module-alias SwiftUIHK=SwiftUI -enable-library-evolution \
-//     -emit-library -o GlassShim.dylib Sources/GlassShim.swift
+// The `View.…` modifiers cannot be byte-patched that way (Swift abbreviates an extension
+// declared in the protocol's own module to `AA`, but spells a foreign module out), so
+// those four carry the exact target symbol via @_silgen_name.
+//
+// Every implementation is identity / no-op: layout survives, glass decoration is absent.
 
-// Apple's real SwiftUI, re-exported by a thin wrapper module. A plain `import SwiftUI`
-// here would be a self-import: this module is itself named SwiftUI (needed for mangling).
-import SwiftUIExport
-
-import CoreGraphics
+import SwiftUI
 import UIKit
+import CoreGraphics
 
 // MARK: - SwiftUI.Glass
 
@@ -67,24 +66,28 @@ public struct ToolbarSpacer: View {
     public var body: some View { EmptyView() }
 }
 
-// MARK: - View modifiers
+// MARK: - View modifiers (exact symbol names via @_silgen_name)
 
 extension View {
-    public func glassEffect<S: Shape>(_ glass: Glass = .regular, in shape: S) -> some View {
+    @_silgen_name("$s7SwiftUI4ViewPAAE11glassEffect_2inQrAA5GlassV_qd__tAA5ShapeRd__lF")
+    public func _shimGlassEffect<S: Shape>(_ glass: Glass = .regular, in shape: S) -> some View {
         self
     }
 
-    public func glassEffectID<ID: Hashable & Sendable>(_ id: ID?,
-                                                       in namespace: Namespace.ID) -> some View {
+    @_silgen_name("$s7SwiftUI4ViewPAAE13glassEffectID_2inQrqd__Sg_AA9NamespaceV0F0VtSHRd__s8SendableRd__lF")
+    public func _shimGlassEffectID<ID: Hashable & Sendable>(_ id: ID?,
+                                                           in namespace: Namespace.ID) -> some View {
         self
     }
 
-    public func glassEffectTransition(_ transition: GlassEffectTransition) -> some View {
+    @_silgen_name("$s7SwiftUI4ViewPAAE21glassEffectTransitionyQrAA05GlasseF0VF")
+    public func _shimGlassEffectTransition(_ transition: GlassEffectTransition) -> some View {
         self
     }
 
-    public func scrollEdgeEffectStyle(_ style: ScrollEdgeEffectStyle?,
-                                      for edges: Edge.Set) -> some View {
+    @_silgen_name("$s7SwiftUI4ViewPAAE21scrollEdgeEffectStyle_3forQrAA06ScrollefG0VSg_AA0E0O3SetVtF")
+    public func _shimScrollEdgeEffectStyle(_ style: ScrollEdgeEffectStyle?,
+                                           for edges: Edge.Set) -> some View {
         self
     }
 }

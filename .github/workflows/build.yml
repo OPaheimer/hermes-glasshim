@@ -17,30 +17,22 @@ jobs:
           echo "sdk version: $(xcrun --sdk iphoneos --show-sdk-version)"
           xcrun swiftc --version
 
-      - name: Build SwiftUIExport wrapper module
-        run: |
-          set -o pipefail
-          printf '@_exported import SwiftUI\n' > SwiftUIExport.swift
-          xcrun --sdk iphoneos swiftc \
-            -target arm64-apple-ios18.0 \
-            -module-name SwiftUIExport \
-            -emit-module -emit-module-path "$PWD/SwiftUIExport.swiftmodule" \
-            -parse-as-library \
-            SwiftUIExport.swift
-          ls -la
-
-      - name: Build GlassShim.dylib
+      - name: Build GlassShim.dylib (module ShimUIX)
         run: |
           set -o pipefail
           xcrun --sdk iphoneos swiftc \
             -target arm64-apple-ios18.0 \
-            -module-name SwiftUI \
-            -I "$PWD" \
+            -module-name ShimUIX \
             -enable-library-evolution \
             -emit-library \
-            -o GlassShim.dylib \
+            -o GlassShim.raw.dylib \
             Sources/GlassShim.swift
-          ls -la GlassShim.dylib
+          ls -la GlassShim.raw.dylib
+
+      - name: Rewrite module name 7ShimUIX -> 7SwiftUI
+        run: |
+          python3 patch_module_name.py GlassShim.raw.dylib
+          cp GlassShim.raw.dylib GlassShim.dylib
           lipo -info GlassShim.dylib
 
       - name: Symbol parity check
@@ -50,8 +42,10 @@ jobs:
           echo "=== missing (in targets.txt, not exported) ==="
           comm -23 targets.txt exports.txt | tee missing.txt
           echo "missing count: $(wc -l < missing.txt)"
-          echo "=== what we do export ==="
-          grep -E '^\_\$s7SwiftUI' exports.txt | head -40
+          echo "=== swift symbols we export ==="
+          grep -E '7SwiftUI' exports.txt | head -40
+          echo "=== leftover raw module name? ==="
+          grep -c 'ShimUIX' exports.txt || true
 
       - uses: actions/upload-artifact@v4
         if: always()
