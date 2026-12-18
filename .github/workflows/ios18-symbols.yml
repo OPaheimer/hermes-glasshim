@@ -1,0 +1,57 @@
+name: ios18-symbol-surface
+
+on:
+  push:
+    paths:
+      - images.txt
+      - .github/workflows/ios18-symbols.yml
+  workflow_dispatch:
+
+jobs:
+  dump:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dump iOS SDK exports for the images HermesMobile binds
+        run: |
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          echo "sdk: $SDK"
+          : > ios18_symbols.txt
+          missing_images=0
+          while read -r img; do
+            [ -z "$img" ] && continue
+            found=""
+            for cand in \
+              "$SDK/System/Library/Frameworks/$img.framework/$img.tbd" \
+              "$SDK/System/Library/PrivateFrameworks/$img.framework/$img.tbd" \
+              "$SDK/usr/lib/$img.tbd" \
+              "$SDK/usr/lib/swift/$img.tbd" \
+              "$SDK/usr/lib/system/$img.tbd"; do
+              if [ -f "$cand" ]; then found="$cand"; break; fi
+            done
+            if [ -z "$found" ]; then
+              echo "  !! no tbd for $img" >> missing_images.txt
+              missing_images=$((missing_images+1))
+              continue
+            fi
+            # tbd: symbols are indented lines, usually starting with an underscore
+            grep -oE '^[[:space:]]+_?\$?[A-Za-z0-9_$.]+' "$found" | tr -d ' ' | sort -u | while read -r s; do
+              [ -z "$s" ] && continue
+              case "$s" in
+                syms|objc-classes|objc-eh-types|objc-ivars|weak-symbols|thread-local-symbols|symbols|reexported|exports|undefineds) continue;;
+              esac
+              echo "$img $s" >> ios18_symbols.txt
+            done
+          done < images.txt
+          echo "images without a tbd: ${missing_images:-0}"
+          echo "symbol lines: $(wc -l < ios18_symbols.txt)"
+          head -5 ios18_symbols.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios18-surface
+          path: |
+            ios18_symbols.txt
+            missing_images.txt
