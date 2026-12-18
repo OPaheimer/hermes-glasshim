@@ -92,6 +92,16 @@ public func shimToolbarSpacerWitness() -> any ToolbarContent {
     ToolbarSpacer(.fixed, placement: .automatic)
 }
 
+// Generic use: passing the metatype through a `T: ToolbarContent` context is what makes the
+// compiler materialise the witness table (the existential above did not).
+@inline(never)
+private func _toolbarContentProbe<T: ToolbarContent>(_: T.Type) -> Int { 0 }
+
+@inline(never)
+public func shimToolbarSpacerWitnessGeneric() -> Int {
+    _toolbarContentProbe(ToolbarSpacer.self)
+}
+
 // MARK: - View modifiers (exact symbol names via @_silgen_name)
 
 extension View {
